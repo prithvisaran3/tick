@@ -27,5 +27,8 @@ import UIKit
     if let registrar = engineBridge.pluginRegistry.registrar(forPlugin: "TickPrivacy") {
       TickPrivacyPlugin.register(with: registrar)
     }
+    if let registrar = engineBridge.pluginRegistry.registrar(forPlugin: "TickCapture") {
+      TickCapturePlugin.register(with: registrar)
+    }
   }
 }

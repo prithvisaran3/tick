@@ -56,3 +56,15 @@ history in this category, or the category is Restaurants / Groceries / Travel / 
 - No records `no` for the merchant (three and the server stops asking there).
 - Review answers can now open a screen (`ReviewAnswer.interactive`). The launch-time notification prompt is gone (asked in context in Phase 3).
 - Goldens: the card at 320 and 430 in light and dark, and the quick split; largest text with Reduce Motion at 320.
+### Phase 3: the native action
+- "Log Apple Card purchase" (`LogApplePurchaseIntent`, in `ios/Runner/LogExpenseIntent.swift` so the Xcode project file doesn't change): Merchant,
+  Amount, Name; runs in the background; listed under Tick in Shortcuts via the existing `AppShortcutsProvider`.
+- It posts to `/ingest/device` with this phone's credential (Keychain, after first unlock, this device only). When Tick asks, it shows a local
+  notification only if notifications are already allowed; the notification uses the app plugin's keys, so a tap routes `tally:<txn>` like any other.
+- Signed out, offline or refused: the purchase goes to a Keychain queue (max 500) with the time it was bought. The next action run, and every
+  launch or resume of the app (`CaptureService.sync`, sent as the signed-in me to `/ingest/me`), send it; an item leaves the queue only after
+  Tick confirms, and Tick treats a resend as the same purchase. A 422 (unreadable) leaves the queue; Tick's ingest log keeps what came in.
+- The app mints the credential when signed in (`/ingest/device-token`) and deletes it from the Keychain on sign-out.
+- Profile > Banks and cards > **Apple Card capture**: status line, three steps, Open Shortcuts, "Turn on notifications" (asked once, here only),
+  a link to the statement import, and a note that the URL Shortcut still works. docs/SHORTCUTS_SETUP.md leads with this and marks the URL method fallback.
+- `flutter build ios --release --no-codesign` builds.

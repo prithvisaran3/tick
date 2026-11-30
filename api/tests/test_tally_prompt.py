@@ -173,3 +173,24 @@ def test_last_purchase_for_the_setup_screen(api):
     f.insert("ingest_logs", {"user_id": U, "source": "applepay", "status": "ok", "transaction_id": "tx", "created_at": "2026-11-28T15:00:00+00:00"})
     f.insert("transactions", {"id": "tx", "user_id": U, "amount_cents": -1240, "merchant_clean": "Sweetgreen"})
     assert c.get("/ingest/last").json() == {"last": {"at": "2026-11-28T15:00:00+00:00", "cents": 1240, "merchant": "Sweetgreen"}}
+
+@pytest.mark.parametrize("amount,cents", [("$42.18", -4218), ("42.18", -4218), ("$1,234.56", -123456), ("1,234", -123400), (" $7 ", -700), ("-$5.00", 500)])
+def test_native_amounts_map_to_cents_spend_negative(api, amount, cents):
+    f, stored, c = api
+    assert c.post("/ingest/device", json={"merchant": f"Shop {amount}", "amount": amount, "name": "Apple Card"}, headers={"X-Tick-Device": DEV}).status_code == 200
+    assert stored[-1].amount_cents == cents                                                 # a purchase is money out; a return on the card is money back
+
+@pytest.mark.parametrize("amount", ["", "abc", "$", "1e13"])
+def test_native_amounts_that_are_not_money(api, amount):
+    f, stored, c = api
+    r = c.post("/ingest/device", json={"merchant": "Shop", "amount": amount}, headers={"X-Tick-Device": DEV})
+    assert r.status_code in (200, 422) and not stored                                      # nothing stored; the log keeps what came in
+
+def test_name_says_which_card_and_defaults_to_apple_card(api, monkeypatch):
+    f, stored, c = api
+    seen = []
+    monkeypatch.setattr(I.store, "card_account", lambda uid, card: seen.append(card) or "acct")
+    c.post("/ingest/device", json={"merchant": "A", "amount": "1"}, headers={"X-Tick-Device": DEV})
+    c.post("/ingest/device", json={"merchant": "B", "amount": "2", "name": "Apple Card"}, headers={"X-Tick-Device": DEV})
+    c.post("/ingest/device", json={"merchant": "C", "amount": "3", "name": "Prithvi"}, headers={"X-Tick-Device": DEV})
+    assert seen == ["Apple Card", "Apple Card", "Apple Card"]
