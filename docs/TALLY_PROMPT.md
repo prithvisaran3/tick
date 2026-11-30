@@ -47,3 +47,12 @@ history in this category, or the category is Restaurants / Groceries / Travel / 
 - `POST /ingest/device-token` mints the phone's credential (scope `device`; a new one revokes the old; the URL token is untouched).
   `GET /ingest/last` feeds the setup screen. `POST /tally/prompts/{txn}/answer` records yes / no / dismiss.
 - Migration `20261128000001_tally_prompts.sql`; SQL tests `supabase/tests/tally_prompt.sql`.
+### Phase 2: the card
+- `tallyPromptsProvider` reads pending prompts (RLS, mine only). The newest from the last 7 days sits at the top of Home as a review card
+  ("Was this for Tally?", "$42.18 at Chipotle.", Split it / No / Not sure); older ones join the Activity review list. "Not sure" is the existing
+  7-day snooze. The notification payload `tally:<txn>` opens `/tally-prompt/<txn>`; an answered one says "Already answered".
+- Split it opens the quick split: the group I last split at this merchant first (then the ones I use most), everyone evenly, the amount filled in,
+  one tap, "Split with Roommates. Your share $14.06" with Undo. "Split it another way" opens the full split screen.
+- No records `no` for the merchant (three and the server stops asking there).
+- Review answers can now open a screen (`ReviewAnswer.interactive`). The launch-time notification prompt is gone (asked in context in Phase 3).
+- Goldens: the card at 320 and 430 in light and dark, and the quick split; largest text with Reduce Motion at 320.

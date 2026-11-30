@@ -28,6 +28,8 @@ import 'features/pay_splits_screen.dart';
 import 'features/planned_screen.dart';
 import 'features/review.dart';
 import 'features/savings_screen.dart';
+import 'features/tally_prompt.dart';
+import 'data/tally_prompts.dart';
 import 'features/suggested_rules.dart';
 import 'features/payday_editor.dart';
 import 'features/profile_screen.dart';
@@ -105,6 +107,7 @@ GoRouter buildRouter(WidgetRef ref, {String initial = '/'}) => GoRouter(
         GoRoute(path: '/pay', pageBuilder: (c, s) => _page(s, const PayByMonthScreen())),
         GoRoute(path: '/review', pageBuilder: (c, s) => _page(s, const ReviewQueueScreen())),
         GoRoute(path: '/profile', pageBuilder: (c, s) => _page(s, const ProfileScreen())),
+        GoRoute(path: '/tally-prompt/:txn', pageBuilder: (c, s) => _page(s, TallyPromptScreen(txnId: s.pathParameters['txn']!))),
         GoRoute(path: '/insights/more', pageBuilder: (c, s) => _page(s, const InsightsMoreScreen())),
         GoRoute(path: '/planned', pageBuilder: (c, s) => _page(s, const PlannedScreen())),
         GoRoute(path: '/savings', pageBuilder: (c, s) => _page(s, const SavingsScreen())),
@@ -169,7 +172,9 @@ class _ShellState extends ConsumerState<Shell> with WidgetsBindingObserver {
       if (!mounted) return;
       // Card reminders carry the account id; only ids that look like ours are routed (a payload is never trusted as a path).
       final card = RegExp(r'^card:([A-Za-z0-9-]{1,64})$').firstMatch(p);
-      context.push(card != null ? '/card/${card.group(1)}' : p == 'payday' ? '/payday-plan' : p == 'import' ? '/import' : '/incoming');
+      final tally = RegExp(r'^tally:([0-9a-f-]{36})$').firstMatch(p);
+      context.push(tallyRoute(p) ?? (card != null ? '/card/${card.group(1)}' : p == 'payday' ? '/payday-plan' : p == 'import' ? '/import' : '/incoming'));
+      if (tally != null) ref.invalidate(tallyPromptsProvider);
     });
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _checkPendingAdd();
@@ -223,14 +228,12 @@ class _ShellState extends ConsumerState<Shell> with WidgetsBindingObserver {
   }
 
   /// Ask for notification permission once, after onboarding, a moment after the first frame, never at launch of a blank app.
+  /// Never a permission prompt at launch: Tick asks once, in context (Profile > Apple Card capture). Reminders are scheduled either way;
+  /// without permission iOS just doesn't show them.
   Future<void> _maybeAskNotifications() async {
     if (_asked) return;
     _asked = true;
-    final s = ref.read(settingsProvider);
-    if (!s.onboardingDone) return;
-    await Future<void>.delayed(const Duration(seconds: 2));
-    if (!mounted) return;
-    await ref.read(notificationServiceProvider).requestPermission();
+    if (!ref.read(settingsProvider).onboardingDone) return;
     _scheduleSync();
   }
 

@@ -5,6 +5,7 @@ import 'package:intl/intl.dart';
 import '../data/ledger.dart';
 import '../data/paybacks.dart';
 import '../data/planned.dart';
+import '../data/tally_prompts.dart';
 import '../data/review_snooze.dart';
 import '../design/theme.dart';
 import '../design/tokens.g.dart';
@@ -17,14 +18,17 @@ import '../services/haptics.dart';
 import 'common.dart';
 import 'rule_cards.dart';
 import 'tally_manage.dart' show showUndo;
+import 'tally_prompt.dart' show tallyQuestion;
 import 'tips.dart';
 
 /// One more answer than Yes and No, like "Other bill".
 class ReviewAnswer {
-  const ReviewAnswer(this.label, this.effect, this.run);
+  const ReviewAnswer(this.label, this.effect, this.run, {this.interactive});
   final String label;
   final String effect;
   final Future<void> Function(WidgetRef ref) run;
+  /// An answer that needs a screen (Yes on "Was this for Tally?" opens the split). It records the answer itself when it finishes.
+  final Future<void> Function(BuildContext context, WidgetRef ref)? interactive;
 }
 
 /// Every Yes/No question Tick asks, in one shape: what it asks, why, which rows, what each answer does, and how sure Tick is.
@@ -80,6 +84,7 @@ final reviewQuestionsProvider = Provider<List<ReviewQ>>((ref) {
     ),
     for (final s in paybacks)
       if (s.candidates.isNotEmpty) _payback(s),
+    for (final p in reviewPrompts(ref.watch(tallyPromptsProvider).value ?? const [], now)) tallyQuestion(p),
     for (final (p, t) in ref.watch(plannedMatchesProvider)) ReviewQ(
       key: 'plan:${p.id}:${t.id}', kind: 'Planned', question: 'Was ${cleanMerchant(t.merchant)} your ${p.name}?',
       line: '${formatCents(-t.amountCents)} on ${_d(t.occurredAt)}. You planned ${formatCents(p.amountCents)}.',
@@ -171,6 +176,7 @@ class _ReviewCardState extends ConsumerState<ReviewCard> {
   String? _error;
 
   Future<void> _answer(ReviewAnswer a) async {
+    if (a.interactive != null) { TickHaptics.instance.selection(); await a.interactive!(context, ref); return; }
     setState(() { _busy = true; _error = null; });
     try {
       await a.run(ref);
@@ -225,6 +231,12 @@ class _ReviewSheetState extends ConsumerState<_ReviewSheet> {
   String? _error;
 
   Future<void> _answer(ReviewAnswer a) async {
+    if (a.interactive != null) {
+      final root = Navigator.of(context, rootNavigator: true).context;
+      Navigator.of(context).pop();
+      if (root.mounted) await a.interactive!(root, ref);
+      return;
+    }
     setState(() { _busy = true; _error = null; });
     try {
       await a.run(ref);
