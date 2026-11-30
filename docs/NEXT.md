@@ -1,5 +1,17 @@
 # NEXT: resume here
 
+## Installing on the phones (standard)
+From `~/dev/tick`: `tools/install_phones.sh`. It reads `.env`, makes sure `project.pbxproj` has exactly three `DEVELOPMENT_TEAM = 3WZUXTYNHQ`
+lines (resetting the file and adding them after the app's three bundle-ID lines when it doesn't), builds the release once, installs it on each
+connected iPhone (Prithvi 00008150-001C1DCE1102401C, Sanjana 00008140-000C3CDA0C42801C, Roshini 00008120-000A03141409A01E), skips the rest with a
+line saying so, prints who got it and when it expires (7 days, free Apple team), and restores `project.pbxproj` so git stays clean. It never
+prints a secret. `DRY_RUN=1 tools/install_phones.sh` checks the team and lists the phones without building.
+
+## Tally prompt (`feat/tally-prompt`, 2026-11-29)
+"Was this for Tally?" after Apple Card purchases, the native "Log Apple Card purchase" Shortcuts action, and the install script. Log:
+docs/TALLY_PROMPT.md. New migration: `20261128000001_tally_prompts`. After deploy, each person sets up the automation once (Profile > Banks and
+cards > Apple Card capture); the old URL Shortcut keeps working meanwhile.
+
 ## Plan v5 (`feat/plan-v5`, 2026-11-17)
 Phases 1–8 are done (docs/PLAN_V5.md has a log per phase). New migrations, in order: `20261123000001_pay_statement_review`,
 `20261124000001_pay_splits`, `20261125000001_savings_goals`, `20261126000001_planned_expenses`, `20261127000001_plan_suggestions`.

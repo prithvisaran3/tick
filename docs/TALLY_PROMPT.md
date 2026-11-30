@@ -68,3 +68,7 @@ history in this category, or the category is Restaurants / Groceries / Travel / 
 - Profile > Banks and cards > **Apple Card capture**: status line, three steps, Open Shortcuts, "Turn on notifications" (asked once, here only),
   a link to the statement import, and a note that the URL Shortcut still works. docs/SHORTCUTS_SETUP.md leads with this and marks the URL method fallback.
 - `flutter build ios --release --no-codesign` builds.
+### Phase 4: one-command installs
+- `tools/install_phones.sh` (documented in NEXT.md). Tested here: the team insert on a clean copy (3 lines, right places, never the test target),
+  the reset path in a throwaway repo (6 lines → reset → 3 → restored, git clean), a dry run against the real devices (Sanjana's phone skipped
+  with a line), and that no `.env` value is printed. A real install wasn't run from here; it changes the phones.

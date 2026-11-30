@@ -124,3 +124,8 @@ Format: date · decision · why.
   says whether a purchase matched one Tick already had (security test F7 now checks exactly that).
 - The ask rule is Apple Pay captures only (SMS alerts can be any card), new spends only, never Rent, Subscriptions, Transfer, Loan payment, Fees,
   Utilities, Phone, Software, Health or fuel; three No answers at a merchant key and Tick stops asking there.
+- `tools/install_phones.sh` builds once and uses `flutter install -d <id>` per phone, so every phone gets the identical build. A phone the free
+  team hasn't registered fails to install with a line saying to open the app in Xcode once with it connected.
+- `tools/commit.sh` no longer stages `project.pbxproj` or `tools/ios_run.sh`: its `git add -A` would have committed the local signing team.
+- Native Swift for the action lives in `ios/Runner/LogExpenseIntent.swift` (already in the target), so the Xcode project file never changes.
+- The launch-time notification prompt (2 s after launch, for payday reminders) is gone; reminders are still scheduled and show once allowed.
