@@ -129,3 +129,5 @@ Format: date · decision · why.
 - `tools/commit.sh` no longer stages `project.pbxproj` or `tools/ios_run.sh`: its `git add -A` would have committed the local signing team.
 - Native Swift for the action lives in `ios/Runner/LogExpenseIntent.swift` (already in the target), so the Xcode project file never changes.
 - The launch-time notification prompt (2 s after launch, for payday reminders) is gone; reminders are still scheduled and show once allowed.
+- Review: two identical purchases (same merchant and amount) within 10 minutes on Apple Card are counted once; the same was true of the URL
+  Shortcut before. Not fixed: Wallet gives no transaction id to tell them apart, and double counting is the worse error.

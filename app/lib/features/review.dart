@@ -6,6 +6,7 @@ import '../data/ledger.dart';
 import '../data/paybacks.dart';
 import '../data/planned.dart';
 import '../data/tally_prompts.dart';
+import '../data/tally_store.dart';
 import '../data/review_snooze.dart';
 import '../design/theme.dart';
 import '../design/tokens.g.dart';
@@ -18,7 +19,7 @@ import '../services/haptics.dart';
 import 'common.dart';
 import 'rule_cards.dart';
 import 'tally_manage.dart' show showUndo;
-import 'tally_prompt.dart' show tallyQuestion;
+import 'tally_prompt.dart' show tallyQuestion, unsplit;
 import 'tips.dart';
 
 /// One more answer than Yes and No, like "Other bill".
@@ -84,7 +85,7 @@ final reviewQuestionsProvider = Provider<List<ReviewQ>>((ref) {
     ),
     for (final s in paybacks)
       if (s.candidates.isNotEmpty) _payback(s),
-    for (final p in reviewPrompts(ref.watch(tallyPromptsProvider).value ?? const [], now)) tallyQuestion(p),
+    for (final p in unsplit(reviewPrompts(ref.watch(tallyPromptsProvider).value ?? const [], now), ref.watch(tallyProvider).expenses)) tallyQuestion(p),
     for (final (p, t) in ref.watch(plannedMatchesProvider)) ReviewQ(
       key: 'plan:${p.id}:${t.id}', kind: 'Planned', question: 'Was ${cleanMerchant(t.merchant)} your ${p.name}?',
       line: '${formatCents(-t.amountCents)} on ${_d(t.occurredAt)}. You planned ${formatCents(p.amountCents)}.',

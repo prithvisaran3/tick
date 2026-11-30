@@ -72,3 +72,11 @@ history in this category, or the category is Restaurants / Groceries / Travel / 
 - `tools/install_phones.sh` (documented in NEXT.md). Tested here: the team insert on a clean copy (3 lines, right places, never the test target),
   the reset path in a throwaway repo (6 lines → reset → 3 → restored, git clean), a dry run against the real devices (Sanjana's phone skipped
   with a line), and that no `.env` value is printed. A real install wasn't run from here; it changes the phones.
+### Finish
+Review fixes: a notification tap that opens Tick from closed now reaches that purchase (it was dropped); a purchase split another way stops
+asking; one past split of a kind is no longer enough to ask on category alone (two are); filler words ("The", "SQ", "Inc") no longer make the
+merchant key. Checks: analyze clean · flutter test 731 · pytest 566 · contrast 28/28 · Ask eval 60/60 · secret scan clean ·
+`flutter build ios --release --no-codesign` builds. The SQL suites run in CI (`migrations` job); `run_rls_tests.py` runs against the project after
+`supabase db push --remote`.
+Known limits: two identical Apple Card purchases at the same place within 10 minutes count as one (true of the URL path before too); signing out
+removes the phone credential from the Keychain but doesn't revoke it server-side (it can only add purchases to that account).

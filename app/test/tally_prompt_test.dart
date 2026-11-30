@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:tick/data/review_snooze.dart';
 import 'package:tick/data/tally_prompts.dart';
 import 'package:tick/data/tally_store.dart';
+import 'package:tick/domain/tally.dart';
 import 'package:tick/features/review.dart';
 import 'package:tick/features/tally_prompt.dart';
 import 'golden_harness.dart';
@@ -31,6 +32,12 @@ void main() {
     final all = [prompt(now.subtract(const Duration(hours: 2))), prompt(now.subtract(const Duration(days: 8)), id: 'old')];
     expect(homePrompts(all, now).map((p) => p.txnId), [txn]);
     expect(reviewPrompts(all, now).map((p) => p.txnId), ['old']);
+  });
+
+  test('a purchase already split another way stops asking', () {
+    final p = [prompt(DateTime(2026, 11, 4)), prompt(DateTime(2026, 11, 4), id: 'other')];
+    final e = TallyExpense(id: 'x', groupId: 'g', description: 'Chipotle', amountCents: 4218, paidBy: 'me', shares: const {'me': 4218}, spentOn: DateTime(2026, 11, 4), transactionId: txn);
+    expect(unsplit(p, [e]).map((x) => x.txnId), ['other']);
   });
 
   test('the notification payload is only ever a transaction id', () {

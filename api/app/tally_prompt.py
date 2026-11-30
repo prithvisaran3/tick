@@ -19,6 +19,9 @@ SHAREABLE = {"Restaurants", "Groceries", "Travel", "Fun", "Food delivery", "Ente
 NEVER = {"Rent", "Subscriptions", "Transfer", "Loan payment", "Fees and interest", "Utilities", "Phone and internet", "Income", "Software", "Health"}
 _GAS = re.compile(r"\b(shell|exxon|mobil|chevron|bp|sunoco|citgo|speedway|valero|marathon|gulf|arco|wawa|7-eleven|fuel|gas station|gasoline)\b", re.I)
 
+_FILLER = {"the", "and", "of", "at", "inc", "llc", "co", "corp", "store", "shop", "sq", "tst", "pos", "www", "com"}      # "The Home Depot" is "home depot"
+CATEGORY_HISTORY = 2               # two splits of this kind before, not one, before a category alone is reason to ask
+
 @dataclass
 class Facts:
     merchant_expenses: int = 0        # Tally expenses whose description names this merchant
@@ -29,7 +32,7 @@ class Facts:
 
 def merchant_key(merchant: str) -> str:
     """"TRADER JOE'S #552" and "Trader Joe's" are one merchant: lower-case letters only, the first two words of more than one letter."""
-    words = [w for w in re.sub(r"[^a-z]+", " ", (merchant or "").lower().replace("'", "")).split() if len(w) > 1]
+    words = [w for w in re.sub(r"[^a-z]+", " ", (merchant or "").lower().replace("'", "")).split() if len(w) > 1 and w not in _FILLER]
     return " ".join(words[:2])[:40]
 
 def should_ask(*, amount_cents: int, category: str | None, merchant: str, facts: Facts, inserted: bool, flow: str | None = None) -> tuple[bool, str]:
@@ -46,7 +49,7 @@ def should_ask(*, amount_cents: int, category: str | None, merchant: str, facts:
         return False, "said no"
     if facts.merchant_expenses or facts.merchant_splits:
         return True, "split here before"
-    if facts.category_expenses and -amount_cents >= MIN_CENTS:
+    if facts.category_expenses >= CATEGORY_HISTORY and -amount_cents >= MIN_CENTS:
         return True, "split this kind before"
     if category in SHAREABLE and -amount_cents >= MIN_CENTS:
         return True, "shareable"

@@ -179,7 +179,10 @@ class _ShellState extends ConsumerState<Shell> with WidgetsBindingObserver {
       context.push(tallyRoute(p) ?? (card != null ? '/card/${card.group(1)}' : p == 'payday' ? '/payday-plan' : p == 'import' ? '/import' : '/incoming'));
       if (tally != null) ref.invalidate(tallyPromptsProvider);
     });
-    WidgetsBinding.instance.addPostFrameCallback((_) {
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      // A tap on "Split it in Tally?" that opened Tick from closed goes to the same place as a tap while it's open.
+      final launch = await ref.read(notificationServiceProvider).launchPayload();
+      if (launch != null && mounted) notificationTaps.add(launch);
       ref.read(captureServiceProvider).sync();
       _checkPendingAdd();
       _maybeAskNotifications();

@@ -24,7 +24,7 @@ def test_asks_for_shareable_purchases():
     assert ask(cents=-1500, cat="Groceries") == (True, "shareable")
     assert ask(cents=-600, cat="Coffee", merchant="Blue Bottle", facts=F(merchant_splits=2)) == (True, "split here before")      # small, but split here before
     assert ask(cents=-900, cat="Shopping", merchant="Target", facts=F(merchant_expenses=1)) == (True, "split here before")
-    assert ask(cents=-3000, cat="Shopping", facts=F(category_expenses=3)) == (True, "split this kind before")
+    assert ask(cents=-3000, cat="Shopping", facts=F(category_expenses=2)) == (True, "split this kind before")
 
 @pytest.mark.parametrize("kw,why", [
     ({"inserted": False}, "duplicate"),
@@ -39,6 +39,7 @@ def test_asks_for_shareable_purchases():
     ({"cents": -1499}, "not shareable"),                                                 # under $15 with no history
     ({"cat": "Shopping"}, "not shareable"),
     ({"cat": None}, "not shareable"),
+    ({"cat": "Shopping", "facts": F(category_expenses=1)}, "not shareable"),                  # one old split of this kind isn't a pattern
 ])
 def test_does_not_ask(kw, why):
     assert ask(**kw) == (False, why)
@@ -48,6 +49,8 @@ def test_merchant_key_and_prompt_text():
     assert TP.merchant_key("Trader Joe's") == "trader joes"
     assert TP.merchant_key("Chipotle 1234") == "chipotle"
     assert TP.merchant_key("%_'; drop") == "drop"                                         # only letters reach SQL
+    assert TP.merchant_key("The Home Depot #4021") == "home depot"
+    assert TP.merchant_key("SQ *BLUE BOTTLE") == "blue bottle"
     assert TP.prompt_text("Chipotle", -4218) == "$42.18 at Chipotle. Split it in Tally?"
     assert TP.prompt_text("Sweetgreen", -1200) == "$12 at Sweetgreen. Split it in Tally?"
 

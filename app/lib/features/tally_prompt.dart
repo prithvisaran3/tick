@@ -23,6 +23,12 @@ String? tallyRoute(String payload) {
   return m == null ? null : '/tally-prompt/${m.group(1)}';
 }
 
+/// Prompts for purchases not already split some other way ("Split it another way", or Split this from the purchase): those stop asking.
+List<TallyPrompt> unsplit(List<TallyPrompt> prompts, List<TallyExpense> expenses) {
+  final split = {for (final e in expenses) if (e.transactionId != null) e.transactionId};
+  return [for (final p in prompts) if (!split.contains(p.txnId)) p];
+}
+
 /// The prompt as a Yes/No question, so it gets the review card, its sheet and its "Not sure" snooze.
 ReviewQ tallyQuestion(TallyPrompt p) => ReviewQ(
       key: 'tally:${p.txnId}', kind: 'Tally', question: 'Was this for Tally?', line: p.prompt.replaceAll('. Split it in Tally?', '.'),
@@ -47,7 +53,7 @@ class TallyPromptCard extends ConsumerWidget {
 ReviewQ? homeTallyQuestion(WidgetRef ref) {
   final now = ref.watch(clockProvider)();
   final snoozes = ref.watch(reviewSnoozesProvider);
-  for (final p in homePrompts(ref.watch(tallyPromptsProvider).value ?? const [], now)) {
+  for (final p in unsplit(homePrompts(ref.watch(tallyPromptsProvider).value ?? const [], now), ref.watch(tallyProvider).expenses)) {
     final q = tallyQuestion(p);
     switch (snoozeState(snoozes[q.key], now)) {
       case SnoozeState.fresh: return q;
