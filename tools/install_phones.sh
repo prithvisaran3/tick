@@ -92,10 +92,22 @@ installed=(); failed=()
 for entry in "${targets[@]}"; do
   id="${entry%%:*}"; who="${entry##*:}"
   say "Installing on $who's iPhone…"
-  if flutter install -d "$id" --release 2>&1 | scrub | tail -3; then installed+=("$who"); else failed+=("$who"); fi
+  # devicectl installs the already-built app (works over cable or Wi-Fi). If it refuses, fall back to flutter run, which
+  # rebuilds for that phone and refreshes its signing profile, then exits without staying attached.
+  if out=$(xcrun devicectl device install app --device "$id" "$APP/build/ios/iphoneos/Runner.app" 2>&1); then
+    installed+=("$who")
+  else
+    say "$out" | scrub | grep -vE '^\s*$' | tail -6
+    say "  devicectl refused; trying flutter run for $who's iPhone…"
+    fout=$(flutter run --release --no-resident -d "$id" \
+        --dart-define=SUPABASE_URL="$SUPABASE_URL" --dart-define=SUPABASE_PUBLISHABLE_KEY="$SUPABASE_PUBLISHABLE_KEY" --dart-define=API_BASE_URL="$API_BASE_URL" 2>&1)
+    rc=$?
+    say "$fout" | scrub | grep -E "Installing|Error|error|Failed|failed|Could not" | tail -6 || true
+    if [ $rc -eq 0 ]; then installed+=("$who"); else failed+=("$who"); fi
+  fi
 done
 
 say ""
 for who in "${installed[@]:-}"; do [ -n "$who" ] && say "Installed on $who's iPhone. Expires $expires (free Apple team: reinstall within 7 days)."; done
-for who in "${failed[@]:-}"; do [ -n "$who" ] && say "Didn't install on $who's iPhone. Open the app in Xcode once with that phone connected so the team registers it, then run this again."; done
+for who in "${failed[@]:-}"; do [ -n "$who" ] && say "Didn't install on $who's iPhone. Check it's unlocked and trusts this Mac (Settings > General > VPN & Device Management for the developer profile), then run this again."; done
 [ ${#failed[@]} -eq 0 ]
