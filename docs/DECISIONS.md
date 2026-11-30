@@ -114,3 +114,13 @@ Format: date · decision · why.
   being set aside (app and Ask Tick, same rule); the Yes/No card still asks about a wider week. Purchases well before the date never count.
 - Phase 8 built three of the candidates (overdraft-before-payday line, stale-balance note, Tally open-since); the others are in NEXT.md with why.
 - Release builds weren't part of this finish (the brief asked for analyze, tests, pytest, contrast, RLS and the eval); no Swift or pod changed.
+
+## Tally prompt (v5.1, 2026-11-29)
+- The Shortcuts action authenticates with a per-phone capture credential (`X-Tick-Device`, scope `device`) minted by the signed-in app and kept in
+  the Keychain, not with the Supabase session. Refreshing the session from the intent would rotate the refresh token underneath the running app,
+  and Supabase revokes a session whose old refresh token is reused, which would sign me out. The credential is never shown or typed; it is per
+  person, revocable, and can only add purchases. Queued purchases are sent by the app itself with the real session (`/ingest/me`).
+- The /ingest response gains `ask_tally`, `prompt`, `txn_id`, but `prompt` and `txn_id` are set only when Tick asks, so the response still never
+  says whether a purchase matched one Tick already had (security test F7 now checks exactly that).
+- The ask rule is Apple Pay captures only (SMS alerts can be any card), new spends only, never Rent, Subscriptions, Transfer, Loan payment, Fees,
+  Utilities, Phone, Software, Health or fuel; three No answers at a merchant key and Tick stops asking there.

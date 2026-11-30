@@ -1,0 +1,49 @@
+# Tick v5.1: "Was this for Tally?"
+
+Branch `feat/tally-prompt`. A purchase on Apple Card reaches Tick, the server decides in code whether it looks shareable, and if so Tick asks once:
+a notification from the Shortcuts action, and a card at the top of Home. Yes splits it in one tap; No teaches the merchant.
+
+## Flow
+```
+Wallet "When Apple Card is tapped"
+  └─ Shortcuts action "Log Apple Card purchase" (App Intent, runs in the background)
+       ├─ POST /ingest/device   (device credential from the Keychain)      ← same core as POST /ingest (URL + X-Tick-Token, kept as fallback)
+       │     core: parse → dedupe/reconcile → insert → should_ask(facts) → tally_prompts row → {ask_tally, prompt, txn_id}
+       ├─ ask_tally → local notification "$42.18 at Chipotle. Split it in Tally?" → tap → /tally-prompt/<txn>
+       └─ offline / no credential → Keychain queue → flushed on next launch (same ref + purchase time → never counted twice)
+App: Home top card (newest pending first, ≤ 7 days) → Yes: quick-split sheet · No: merchant learns · Not sure: existing snooze
+     older than 7 days → the normal review list in Activity
+```
+
+## Data
+- `tally_prompts` (one per transaction): user, txn, merchant key, amount, prompt text, suggested group, status `pending | yes | no | dismissed`,
+  created/answered at. Server-written; the app reads it (RLS, owner select) and answers through the API. "No" ×3 at a merchant key stops asking.
+- `ingest_tokens.scope` gains `device`: a per-phone capture credential minted by the signed-in session, kept in the Keychain for the intent.
+- SQL `tick_tally_prompt_facts(uid, merchant key)`: one round trip for every fact the rule needs.
+
+## Rules (`api/app/tally_prompt.py`, pure, tested)
+Ask only for an inserted (not merged) spend. Never for Rent, Subscriptions, Transfers, Loan payment, Fees, Utilities, Phone, Income, gas
+merchants, or a merchant answered No three times. Ask when there is Tally history at this merchant (an expense or a split transaction), or Tally
+history in this category, or the category is Restaurants / Groceries / Travel / Fun / Food delivery and the amount is $15 or more.
+
+## Decisions (also in DECISIONS.md)
+- The intent authenticates with a per-device capture credential, not the Supabase session: refreshing the session from the intent would rotate the
+  refresh token under the running app and can revoke the session (sign-out). The credential is minted by the signed-in app, never shown, revocable.
+- The URL path keeps working; its response gains `ask_tally`, `prompt`, `txn_id` (old Shortcuts ignore extra fields).
+- Notification permission is asked once, in Profile > Apple Card capture, never at launch (the old launch prompt is removed).
+
+## Phases
+1 rules + API · 2 Home card + quick split · 3 App Intent, queue, notification, Profile guide · 4 tools/install_phones.sh · finish.
+
+## Log
+### Phase 1: the API decides
+- `api/app/tally_prompt.py`: `should_ask` (pure) and `decide`. Cheap refusals (duplicate, refund, transfer, never-split category, gas) cost no query;
+  otherwise one RPC (`tick_tally_prompt_facts`) and one insert. No model call on this path. Tested for every false case and for one round trip.
+- `capture()` in `api/app/ingest.py` is the shared core for `/ingest` (URL + X-Tick-Token, unchanged for old Shortcuts), `/ingest/device`
+  (the native action, X-Tick-Device) and `/ingest/me` (the app sending purchases the action queued). All three return
+  `{ok, status, ask_tally, prompt, txn_id}`; `prompt` and `txn_id` only when it asks, so a duplicate and a "don't ask" look the same.
+- One Wallet purchase has one ref on both paths (`applepay_ref`: merchant as Wallet named it + cents), and a queued purchase carries the time it
+  was bought, so it is recognised as the same purchase hours later.
+- `POST /ingest/device-token` mints the phone's credential (scope `device`; a new one revokes the old; the URL token is untouched).
+  `GET /ingest/last` feeds the setup screen. `POST /tally/prompts/{txn}/answer` records yes / no / dismiss.
+- Migration `20261128000001_tally_prompts.sql`; SQL tests `supabase/tests/tally_prompt.sql`.
