@@ -7,6 +7,25 @@ This guide sets up two Personal Automations on your iPhone. They send purchases 
 
 You will need the Shortcuts app, and a capture token from the Tick app.
 
+## Apple Card: the Tick action (recommended)
+
+One automation, one Tick action, no URL and no token. Tick also asks "Split it in Tally?" right after a purchase that looks shared.
+
+1. Open Tick, sign in, and open **Profile > Banks and cards > Apple Card capture**. Tap **Turn on notifications** if you want the question as a
+   notification too (Tick asks this once, here, never at launch).
+2. Tap **Open Shortcuts**, then **Automation > + > Wallet**. Choose **Apple Card**, then **Run Immediately**, and **Next**.
+3. Tap **New Blank Automation** (or **Add Action**), search for **Tick** and add **Log Apple Card purchase**.
+4. Tap each field and pick from **Shortcut Input**: **Merchant** to Merchant, **Amount** to Amount, **Name** to Name. Tap **Done**.
+
+Check it: the Apple Card capture screen shows "Last purchase: $12.40 at Sweetgreen, 2 minutes ago" after your next tap.
+
+How it works: the action runs in the background with a credential Tick created for this iPhone when you signed in (kept in the Keychain,
+never shown). If you're signed out or offline, the purchase waits on the phone and is sent the next time Tick opens. A purchase that arrives
+both ways (this action and the old URL Shortcut) is counted once.
+
+The Bank alert text and URL methods below still work. Keep the URL one only as a fallback; if you switch to the action, turn the old Apple Pay
+automation off so the phone doesn't send each purchase twice (Tick would still count it once).
+
 ## What you need
 
 - **Ingest URL:** `https://tick-api-production.up.railway.app/ingest`
@@ -81,7 +100,7 @@ The body should look like this:
 
 Here `[Message]` stands for the Message variable from the trigger. It is not typed text.
 
-## Automation B: Apple Pay transactions
+## Automation B: Apple Pay transactions (fallback: URL and token)
 
 ### Create the automation
 

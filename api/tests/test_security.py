@@ -2,6 +2,7 @@
 Fake values only: nothing here is a real secret, and nothing talks to Supabase, Plaid or OpenRouter."""
 import base64
 import hashlib
+from datetime import datetime, timezone
 import inspect
 import io
 import json
@@ -339,7 +340,11 @@ def test_F7_capture_responses_reveal_nothing(db, monkeypatch):
     monkeypatch.setattr(ingest.store, "persist", lambda uid, a, extra=None: "row")
     monkeypatch.setattr(ingest.ai, "categorize_ai", lambda *a: None)
     r = client.post("/ingest", json={"source": "applepay", "merchant": "Blue Bottle", "amount": "4.50"}, headers={"X-Tick-Token": tok})
-    assert r.status_code == 200 and r.json() == {"ok": True, "status": "received"}
+    quiet = {"ok": True, "status": "received", "ask_tally": False, "prompt": None, "txn_id": None}
+    assert r.status_code == 200 and r.json() == quiet                    # a $4.50 coffee isn't worth asking about
+    monkeypatch.setattr(ingest.store, "window", lambda uid, now: [__import__("app.reconcile", fromlist=["Txn"]).Txn(id="old", amount_cents=-450,
+                        occurred_at=datetime.now(timezone.utc), merchant_raw="Blue Bottle", merchant_clean="Blue Bottle", sources=[{"source": "applepay", "ref": ingest.applepay_ref("Blue Bottle", -450), "at": datetime.now(timezone.utc).isoformat()}])])
+    assert client.post("/ingest", json={"source": "applepay", "merchant": "Blue Bottle", "amount": "4.50"}, headers={"X-Tick-Token": tok}).json() == quiet   # a duplicate looks the same
     assert client.post("/ingest", json={"source": "applepay", "merchant": "X", "amount": "1e13"}, headers={"X-Tick-Token": tok}).status_code == 422
 
 def test_F9_delete_all_never_orphans_a_live_plaid_token(signed_in, db, monkeypatch):

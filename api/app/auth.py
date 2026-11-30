@@ -76,19 +76,26 @@ def hash_token(token: str) -> str:
 
 _cache: dict[str, tuple[float, str]] = {}
 
+def user_for_device_token(x_tick_device: str = Header(default="")) -> tuple[str, str]:
+    """The Shortcuts action's credential: minted by the signed-in app for this phone, kept in the Keychain, scope `device`, revocable."""
+    return _token_user(x_tick_device, "td_", "device", "X-Tick-Device")
+
 def user_for_tick_token(x_tick_token: str = Header(default="")) -> tuple[str, str]:
+    return _token_user(x_tick_token, "tk_", "ingest", "X-Tick-Token")
+
+def _token_user(x_tick_token: str, prefix: str, scope: str, header: str) -> tuple[str, str]:
     """Returns (user_id, token_hash). Tokens are stored hashed, scoped to capture (/ingest) and revocable.
     Lookup is by SHA-256 of the presented token (an indexed equality on a hash, so timing reveals nothing about stored tokens)."""
-    if not x_tick_token.startswith("tk_"):
-        raise HTTPException(401, "missing or malformed X-Tick-Token")
+    if not x_tick_token.startswith(prefix):
+        raise HTTPException(401, f"missing or malformed {header}")
     h = hash_token(x_tick_token)
     hit = _cache.get(h)
     if hit and hit[0] > time.time():
         return hit[1], h
     if len(x_tick_token) > 200:
-        raise HTTPException(401, "missing or malformed X-Tick-Token")
+        raise HTTPException(401, f"missing or malformed {header}")
     try:
-        rows = rest().select("ingest_tokens", token_hash=f"eq.{h}", revoked_at="is.null", scope="eq.ingest", select="user_id,id")
+        rows = rest().select("ingest_tokens", token_hash=f"eq.{h}", revoked_at="is.null", scope=f"eq.{scope}", select="user_id,id")
     except httpx.HTTPError:
         raise HTTPException(503, "Capture is unavailable for a moment. Nothing was lost.")
     if not rows:

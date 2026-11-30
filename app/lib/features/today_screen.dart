@@ -25,6 +25,7 @@ import '../data/savings.dart';
 import 'savings_screen.dart';
 import '../domain/runway.dart';
 import '../data/planned.dart';
+import 'tally_prompt.dart';
 
 /// Home: what you have. Cash in checking leads; savings sits apart; cards are one quiet row and never come off Cash here.
 /// Then the one suggestion that matters most, and the last few purchases. Safe to spend lives in Insights.
@@ -54,6 +55,7 @@ class TodayScreen extends ConsumerWidget {
           Pressable(onTap: () => context.push('/profile'), semanticLabel: 'Profile', minSize: 44, child: Avatar(first.isEmpty ? 'P' : first, 'biz')),
         ])),
         const SizedBox(height: TickSpace.x2),
+        const TallyPromptCard(),
         if (ledger.offline) OfflineBanner(onRetry: notifier.refresh),
         if (ledger.loading && ledger.accounts.isEmpty)
           const Column(children: [Skeleton(height: 180, radius: 24), SizedBox(height: TickSpace.x3), Skeleton(height: 72, radius: 24)])

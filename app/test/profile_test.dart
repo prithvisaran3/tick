@@ -90,7 +90,7 @@ void main() {
     final c = await demoContainer(demo: false, overrides: [linkInfoProvider.overrideWith((ref) async => const LinkInfo(used: 3, cap: 10, left: 0, canLink: false, totalLeft: 7))]);
     addTearDown(c.dispose);
     await pumpGolden(t, frame(c, const ProfileScreen(), dark: true));
-    await t.scrollUntilVisible(find.text('Apple Card'), 200);
+    await t.scrollUntilVisible(find.text('Apple Card capture'), 200);
     expect(find.textContaining('linked by this Tick\'s owner'), findsOneWidget);
     expect(find.text('Banks'), findsOneWidget);
     expect(find.text('None linked'), findsNothing);

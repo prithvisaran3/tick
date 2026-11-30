@@ -28,6 +28,10 @@ import 'features/pay_splits_screen.dart';
 import 'features/planned_screen.dart';
 import 'features/review.dart';
 import 'features/savings_screen.dart';
+import 'features/tally_prompt.dart';
+import 'features/apple_card_capture.dart';
+import 'services/capture.dart';
+import 'data/tally_prompts.dart';
 import 'features/suggested_rules.dart';
 import 'features/payday_editor.dart';
 import 'features/profile_screen.dart';
@@ -105,6 +109,8 @@ GoRouter buildRouter(WidgetRef ref, {String initial = '/'}) => GoRouter(
         GoRoute(path: '/pay', pageBuilder: (c, s) => _page(s, const PayByMonthScreen())),
         GoRoute(path: '/review', pageBuilder: (c, s) => _page(s, const ReviewQueueScreen())),
         GoRoute(path: '/profile', pageBuilder: (c, s) => _page(s, const ProfileScreen())),
+        GoRoute(path: '/apple-card', pageBuilder: (c, s) => _page(s, const AppleCardCaptureScreen())),
+        GoRoute(path: '/tally-prompt/:txn', pageBuilder: (c, s) => _page(s, TallyPromptScreen(txnId: s.pathParameters['txn']!))),
         GoRoute(path: '/insights/more', pageBuilder: (c, s) => _page(s, const InsightsMoreScreen())),
         GoRoute(path: '/planned', pageBuilder: (c, s) => _page(s, const PlannedScreen())),
         GoRoute(path: '/savings', pageBuilder: (c, s) => _page(s, const SavingsScreen())),
@@ -169,9 +175,15 @@ class _ShellState extends ConsumerState<Shell> with WidgetsBindingObserver {
       if (!mounted) return;
       // Card reminders carry the account id; only ids that look like ours are routed (a payload is never trusted as a path).
       final card = RegExp(r'^card:([A-Za-z0-9-]{1,64})$').firstMatch(p);
-      context.push(card != null ? '/card/${card.group(1)}' : p == 'payday' ? '/payday-plan' : p == 'import' ? '/import' : '/incoming');
+      final tally = RegExp(r'^tally:([0-9a-f-]{36})$').firstMatch(p);
+      context.push(tallyRoute(p) ?? (card != null ? '/card/${card.group(1)}' : p == 'payday' ? '/payday-plan' : p == 'import' ? '/import' : '/incoming'));
+      if (tally != null) ref.invalidate(tallyPromptsProvider);
     });
-    WidgetsBinding.instance.addPostFrameCallback((_) {
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      // A tap on "Split it in Tally?" that opened Tick from closed goes to the same place as a tap while it's open.
+      final launch = await ref.read(notificationServiceProvider).launchPayload();
+      if (launch != null && mounted) notificationTaps.add(launch);
+      ref.read(captureServiceProvider).sync();
       _checkPendingAdd();
       _maybeAskNotifications();
       _resumePendingLink();
@@ -203,6 +215,8 @@ class _ShellState extends ConsumerState<Shell> with WidgetsBindingObserver {
     if (state == AppLifecycleState.resumed) {
       _checkPendingAdd();
       ref.read(ledgerProvider.notifier).refresh();
+      ref.read(captureServiceProvider).sync();                     // purchases the Shortcuts action held back, and any new prompt
+      ref.invalidate(tallyPromptsProvider);
     }
   }
 
@@ -223,14 +237,12 @@ class _ShellState extends ConsumerState<Shell> with WidgetsBindingObserver {
   }
 
   /// Ask for notification permission once, after onboarding, a moment after the first frame, never at launch of a blank app.
+  /// Never a permission prompt at launch: Tick asks once, in context (Profile > Apple Card capture). Reminders are scheduled either way;
+  /// without permission iOS just doesn't show them.
   Future<void> _maybeAskNotifications() async {
     if (_asked) return;
     _asked = true;
-    final s = ref.read(settingsProvider);
-    if (!s.onboardingDone) return;
-    await Future<void>.delayed(const Duration(seconds: 2));
-    if (!mounted) return;
-    await ref.read(notificationServiceProvider).requestPermission();
+    if (!ref.read(settingsProvider).onboardingDone) return;
     _scheduleSync();
   }
 
@@ -258,6 +270,11 @@ class _ShellState extends ConsumerState<Shell> with WidgetsBindingObserver {
 
   @override
   Widget build(BuildContext context) {
+    // Signing in gets this phone its capture credential; signing out takes it off the phone.
+    ref.listen(userIdProvider, (prev, next) {
+      if (next != null && next != prev) ref.read(captureServiceProvider).sync();
+      if (next == null && prev != null) ref.read(captureServiceProvider).signedOut();
+    });
     final l = ref.watch(ledgerProvider);
     // A statement handed to Tick ("Open in Tick" from Wallet or Files, or the Shortcuts action) opens the import flow.
     ref.listen(incomingFilesProvider, (prev, next) {

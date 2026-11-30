@@ -30,6 +30,21 @@ class NotificationService {
     _ready = true;
   }
 
+  bool _launchTaken = false;
+  /// The payload of the notification that opened Tick from closed (a tap while it's running arrives on [notificationTaps] instead). Once.
+  Future<String?> launchPayload() async {
+    if (_launchTaken) return null;
+    _launchTaken = true;
+    try {
+      await init();
+      final d = await _plugin.getNotificationAppLaunchDetails();
+      final p = d?.notificationResponse?.payload;
+      return d?.didNotificationLaunchApp == true && p != null && p.isNotEmpty ? p : null;
+    } catch (_) {
+      return null;
+    }
+  }
+
   Future<bool> requestPermission() async {
     await init();
     final ios = _plugin.resolvePlatformSpecificImplementation<IOSFlutterLocalNotificationsPlugin>();
